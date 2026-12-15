@@ -668,7 +668,7 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 		public void partComplete(boolean finalPart) {
 			MultipartUtils.closeChannel(this.channel);
 			Flux<DataBuffer> content = partContent();
-			emitPart(DefaultParts.part(this.headers, content));
+			emitPart(DefaultParts.part(this.headers, content, deleteFile()));
 			if (finalPart) {
 				emitComplete();
 			}
@@ -679,6 +679,19 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 					.readByteChannel(
 							() -> Files.newByteChannel(this.file, StandardOpenOption.READ),
 							DefaultDataBufferFactory.sharedInstance, 1024)
+					.subscribeOn(PartGenerator.this.blockingOperationScheduler);
+		}
+
+		private Mono<Void> deleteFile() {
+			Path file = this.file;
+			return Mono.<Void>fromRunnable(() -> {
+						try {
+							Files.deleteIfExists(file);
+						}
+						catch (IOException ex) {
+							throw new UncheckedIOException(ex);
+						}
+					})
 					.subscribeOn(PartGenerator.this.blockingOperationScheduler);
 		}
 

@@ -58,15 +58,28 @@ abstract class DefaultParts {
 	 * @return {@link Part} or {@link FilePart}, depending on {@link HttpHeaders#getContentDisposition()}
 	 */
 	public static Part part(HttpHeaders headers, Flux<DataBuffer> content) {
+		return part(headers, content, Mono.empty());
+	}
+
+	/**
+	 * Create a new {@link Part} or {@link FilePart} with the given parameters,
+	 * whose {@link Part#delete()} returns the given {@code delete} mono.
+	 * @param headers the part headers
+	 * @param content the content of the part
+	 * @param delete the mono that deletes the underlying storage of the part
+	 * @return {@link Part} or {@link FilePart}, depending on {@link HttpHeaders#getContentDisposition()}
+	 */
+	static Part part(HttpHeaders headers, Flux<DataBuffer> content, Mono<Void> delete) {
 		Assert.notNull(headers, "Headers must not be null");
 		Assert.notNull(content, "Content must not be null");
+		Assert.notNull(delete, "Delete must not be null");
 
 		String filename = headers.getContentDisposition().getFilename();
 		if (filename != null) {
-			return new DefaultFilePart(headers, content);
+			return new DefaultFilePart(headers, content, delete);
 		}
 		else {
-			return new DefaultPart(headers, content);
+			return new DefaultPart(headers, content, delete);
 		}
 	}
 
@@ -144,14 +157,22 @@ abstract class DefaultParts {
 
 		private final Flux<DataBuffer> content;
 
-		public DefaultPart(HttpHeaders headers, Flux<DataBuffer> content) {
+		private final Mono<Void> delete;
+
+		public DefaultPart(HttpHeaders headers, Flux<DataBuffer> content, Mono<Void> delete) {
 			super(headers);
 			this.content = content;
+			this.delete = delete;
 		}
 
 		@Override
 		public Flux<DataBuffer> content() {
 			return this.content;
+		}
+
+		@Override
+		public Mono<Void> delete() {
+			return this.delete;
 		}
 
 		@Override
@@ -173,8 +194,8 @@ abstract class DefaultParts {
 	 */
 	private static class DefaultFilePart extends DefaultPart implements FilePart {
 
-		public DefaultFilePart(HttpHeaders headers, Flux<DataBuffer> content) {
-			super(headers, content);
+		public DefaultFilePart(HttpHeaders headers, Flux<DataBuffer> content, Mono<Void> delete) {
+			super(headers, content, delete);
 		}
 
 		@Override
